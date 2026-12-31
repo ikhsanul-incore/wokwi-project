@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "author": "aiman zamri",
+  "author": "nuramalia sabri",
   "editor": "wokwi",
   "parts": [
     {
@@ -13,8 +13,8 @@
     {
       "type": "wokwi-dht22",
       "id": "dht1",
-      "top": -105.3,
-      "left": -34.2,
+      "top": -145,
+      "left": -40,
       "attrs": {
         "temperature": "37.7",
         "humidity": "74"
@@ -23,21 +23,21 @@
     {
       "type": "wokwi-slide-switch",
       "id": "sw1",
-      "top": 95,
-      "left": -145,
+      "top": 100,
+      "left": -225,
       "attrs": {}
     },
     {
       "type": "wokwi-servo",
       "id": "servo1",
-      "top": 115,
-      "left": 260,
+      "top": 130,
+      "left": 340,
       "attrs": {}
     },
     {
       "type": "wokwi-relay-module",
       "id": "relay1",
-      "top": 340,
+      "top": 390,
       "left": 24,
       "attrs": {
         "transistor": "npn"
@@ -46,7 +46,7 @@
     {
       "type": "wokwi-relay-module",
       "id": "relay2",
-      "top": 505,
+      "top": 635,
       "left": 24,
       "attrs": {
         "transistor": "npn"
@@ -55,7 +55,7 @@
     {
       "type": "wokwi-resistor",
       "id": "r1",
-      "top": 365,
+      "top": 415,
       "left": 260,
       "attrs": {
         "value": "220"
@@ -64,7 +64,7 @@
     {
       "type": "wokwi-resistor",
       "id": "r2",
-      "top": 530,
+      "top": 660,
       "left": 260,
       "attrs": {
         "value": "220"
@@ -73,8 +73,8 @@
     {
       "type": "wokwi-led",
       "id": "led1",
-      "top": 340,
-      "left": 380,
+      "top": 390,
+      "left": 390,
       "attrs": {
         "color": "red",
         "label": "HEATER"
@@ -83,8 +83,8 @@
     {
       "type": "wokwi-led",
       "id": "led2",
-      "top": 505,
-      "left": 380,
+      "top": 635,
+      "left": 390,
       "attrs": {
         "color": "limegreen",
         "label": "FAN"
@@ -108,139 +108,245 @@
       "dht1:VCC",
       "esp:3V3",
       "red",
-      []
+      [
+        "v25",
+        "h-20",
+        "*",
+        "h-22"
+      ]
     ],
     [
       "dht1:GND",
       "esp:GND.1",
       "black",
-      []
+      [
+        "v40",
+        "h30",
+        "*",
+        "h-42"
+      ]
     ],
     [
       "esp:27",
       "dht1:SDA",
       "green",
-      []
+      [
+        "h-58",
+        "*",
+        "v55"
+      ]
     ],
     [
       "sw1:1",
       "esp:GND.1",
       "black",
-      []
+      [
+        "v58",
+        "*",
+        "h-92"
+      ]
     ],
     [
       "sw1:2",
       "esp:32",
       "green",
-      []
+      [
+        "v84",
+        "*",
+        "h-68"
+      ]
     ],
     [
       "sw1:3",
       "esp:3V3",
       "red",
-      []
+      [
+        "v18",
+        "*",
+        "h-118"
+      ]
     ],
     [
       "esp:5V",
       "servo1:V+",
       "red",
-      []
+      [
+        "h-18",
+        "v70",
+        "h285",
+        "*",
+        "h-18"
+      ]
     ],
     [
       "esp:GND.3",
       "servo1:GND",
       "black",
-      []
+      [
+        "h85",
+        "*",
+        "h-42"
+      ]
     ],
     [
       "esp:33",
       "servo1:PWM",
       "green",
-      []
+      [
+        "h-30",
+        "v142",
+        "h292",
+        "*",
+        "h-66"
+      ]
     ],
     [
       "esp:5V",
       "relay1:VCC",
       "red",
-      []
+      [
+        "h-38",
+        "*",
+        "h-38"
+      ]
     ],
     [
       "esp:5V",
       "relay2:VCC",
       "red",
-      []
+      [
+        "h-146",
+        "*",
+        "h-146"
+      ]
     ],
     [
       "esp:GND.2",
       "relay1:GND",
       "black",
-      []
+      [
+        "h-62",
+        "*",
+        "h-62"
+      ]
     ],
     [
       "esp:GND.2",
       "relay2:GND",
       "black",
-      []
+      [
+        "h-170",
+        "*",
+        "h-170"
+      ]
     ],
     [
       "esp:25",
       "relay1:IN",
       "green",
-      []
+      [
+        "h-86",
+        "*",
+        "h-86"
+      ]
     ],
     [
       "esp:26",
       "relay2:IN",
       "green",
-      []
+      [
+        "h-194",
+        "*",
+        "h-194"
+      ]
     ],
     [
       "relay1:VCC",
       "relay1:COM",
       "red",
-      []
+      [
+        "h-12",
+        "v-26",
+        "*",
+        "v-26",
+        "h12"
+      ]
     ],
     [
       "relay2:VCC",
       "relay2:COM",
       "red",
-      []
+      [
+        "h-12",
+        "v-26",
+        "*",
+        "v-26",
+        "h12"
+      ]
     ],
     [
       "relay1:NO",
       "r1:1",
       "orange",
-      []
+      [
+        "h26",
+        "*",
+        "h-16"
+      ]
     ],
     [
       "r1:2",
       "led1:A",
       "orange",
-      []
+      [
+        "h18",
+        "*",
+        "h-18"
+      ]
     ],
     [
       "led1:C",
       "relay1:GND",
       "black",
-      []
+      [
+        "v65",
+        "h-420",
+        "*",
+        "v65",
+        "h-16"
+      ]
     ],
     [
       "relay2:NO",
       "r2:1",
       "orange",
-      []
+      [
+        "h26",
+        "*",
+        "h-16"
+      ]
     ],
     [
       "r2:2",
       "led2:A",
       "orange",
-      []
+      [
+        "h18",
+        "*",
+        "h-18"
+      ]
     ],
     [
       "led2:C",
       "relay2:GND",
       "black",
-      []
+      [
+        "v65",
+        "h-420",
+        "*",
+        "v65",
+        "h-16"
+      ]
     ]
   ],
   "dependencies": {}
