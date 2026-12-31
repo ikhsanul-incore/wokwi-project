@@ -1,0 +1,224 @@
+[
+  {
+    "id": "e901000000000001",
+    "type": "tab",
+    "label": "Egg Incubator Monitoring",
+    "disabled": false,
+    "info": "MQTT dashboard and phase-aware humidity alarm."
+  },
+  {
+    "id": "e901000000000002",
+    "type": "mqtt in",
+    "z": "e901000000000001",
+    "name": "Wokwi ESP32 telemetry",
+    "topic": "unikl/smb36103/incubator/demo01",
+    "qos": "0",
+    "datatype": "json",
+    "broker": "e901000000000010",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 180,
+    "y": 100,
+    "wires": [
+      [
+        "e901000000000003"
+      ]
+    ]
+  },
+  {
+    "id": "e901000000000005",
+    "type": "inject",
+    "z": "e901000000000001",
+    "name": "Telemetry watchdog",
+    "props": [
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "2",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 0.5,
+    "topic": "__watchdog",
+    "x": 180,
+    "y": 200,
+    "wires": [
+      [
+        "e901000000000003"
+      ]
+    ]
+  },
+  {
+    "id": "e901000000000003",
+    "type": "function",
+    "z": "e901000000000001",
+    "name": "Phase + 10s humidity alarm",
+    "func": "// The firmware publishes approximately every 2 seconds.\nconst now = Date.now();\nlet state = context.get(\"incubator\") || { last: 0, since: 0, phase: \"\", data: null };\n\nif (msg.topic === \"__watchdog\") {\n    if (state.last && now - state.last <= 8000) return null;\n    state = { last: 0, since: 0, phase: \"\", data: null };\n    context.set(\"incubator\", state);\n    return { payload: { online: false, alarm: false } };\n}\n\nlet p = msg.payload;\nif (typeof p === \"string\") {\n    try { p = JSON.parse(p); } catch (e) { return null; }\n}\nif (!p || typeof p !== \"object\") return null;\nconst t = p.temperature, h = p.humidity;\nif (typeof t !== \"number\" || typeof h !== \"number\" ||\n    !Number.isFinite(t) || !Number.isFinite(h) ||\n    h < 0 || h > 100 || ![\"Phase 1\", \"Phase 2\"].includes(p.phase)) return null;\n\nconst phase = p.phase;\nconst min = phase === \"Phase 1\" ? 55 : 70;\nconst target = phase === \"Phase 1\" ? 39 : 37;\nconst low = h < min;\n\n// A phase change or missing telemetry starts a new observation window.\nif (phase !== state.phase || now - state.last > 8000) state.since = 0;\nif (!low) state.since = 0;\nelse if (!state.since) state.since = now;\n\nconst seconds = low ? Math.floor((now - state.since) / 1000) : 0;\nconst alarm = low && (now - state.since > 10000);\nconst result = {\n    online: true, temperature: t.toFixed(1), humidity: h.toFixed(1),\n    phase, target, min, heater: p.heater, fan: p.fan, servo: p.servo,\n    low, seconds, alarm, time: new Date(now).toLocaleTimeString()\n};\nstate.last = now; state.phase = phase; state.data = result;\ncontext.set(\"incubator\", state);\nreturn { payload: result };",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "context.set('incubator', null);",
+    "finalize": "",
+    "libs": [],
+    "x": 510,
+    "y": 120,
+    "wires": [
+      [
+        "e901000000000004",
+        "e901000000000006"
+      ]
+    ]
+  },
+  {
+    "id": "e901000000000004",
+    "type": "ui-template",
+    "z": "e901000000000001",
+    "group": "e901000000000014",
+    "page": "",
+    "ui": "",
+    "name": "Incubator live dashboard",
+    "order": 1,
+    "width": "12",
+    "height": "0",
+    "head": "",
+    "format": "<template>\n  <div class=\"egg-monitor\">\n    <h2>IoT Chicken Egg Incubator</h2>\n    <div v-if=\"!msg?.payload?.online\" class=\"egg-alert waiting\">Waiting for live MQTT data...</div>\n    <div v-else>\n      <p class=\"egg-sub\">Live • {{ msg.payload.phase }} • Updated {{ msg.payload.time }}</p>\n      <div class=\"egg-grid\">\n        <div class=\"egg-card\"><span>Temperature</span><b>{{ msg.payload.temperature }} °C</b><small>Target: {{ msg.payload.target }} °C</small></div>\n        <div class=\"egg-card\"><span>Humidity</span><b>{{ msg.payload.humidity }}%</b><small>Minimum: {{ msg.payload.min }}%</small></div>\n        <div class=\"egg-card\"><span>Heater</span><b :class=\"msg.payload.heater === 'ON' ? 'egg-active' : ''\">{{ msg.payload.heater }}</b></div>\n        <div class=\"egg-card\"><span>Ventilation fan</span><b :class=\"msg.payload.fan === 'ON' ? 'egg-active' : ''\">{{ msg.payload.fan }}</b></div>\n        <div class=\"egg-card\"><span>Egg turning</span><b>{{ msg.payload.servo }}</b></div>\n        <div class=\"egg-card\"><span>Incubation phase</span><b>{{ msg.payload.phase }}</b></div>\n      </div>\n      <div v-if=\"msg.payload.alarm\" class=\"egg-alert alarm\">WARNING: LOW HUMIDITY for more than 10 seconds!</div>\n      <div v-else-if=\"msg.payload.low\" class=\"egg-alert waiting\">Low humidity detected · {{ msg.payload.seconds }} s / 10 s</div>\n      <div v-else class=\"egg-alert normal\">Humidity within minimum requirement.</div>\n    </div>\n  </div>\n</template>\n<style>\n.egg-monitor{padding:18px;color:#183149}.egg-sub{color:#567;margin:8px 0 18px}.egg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}.egg-card{background:#f0f7fb;border:1px solid #cbddea;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:8px}.egg-card b{font-size:25px}.egg-card small{color:#456}.egg-active{color:#087a45}.egg-alert{border-radius:10px;margin-top:18px;padding:14px;font-weight:600}.egg-alert.alarm{background:#fee2e2;color:#a10d0d}.egg-alert.waiting{background:#fff3ce;color:#805704}.egg-alert.normal{background:#dbf8e6;color:#17663a}\n</style>",
+    "storeOutMessages": true,
+    "passthru": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 810,
+    "y": 100,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "e901000000000006",
+    "type": "debug",
+    "z": "e901000000000001",
+    "name": "Processed telemetry / alarm",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 820,
+    "y": 160,
+    "wires": []
+  },
+  {
+    "id": "e901000000000010",
+    "type": "mqtt-broker",
+    "name": "HiveMQ public demo",
+    "broker": "broker.hivemq.com",
+    "port": "1883",
+    "clientid": "",
+    "autoConnect": true,
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "birthQos": "0",
+    "birthPayload": "",
+    "closeTopic": "",
+    "closeQos": "0",
+    "closePayload": "",
+    "willTopic": "",
+    "willQos": "0",
+    "willPayload": ""
+  },
+  {
+    "id": "e901000000000011",
+    "type": "ui-base",
+    "name": "Incubator Dashboard",
+    "path": "/dashboard",
+    "appIcon": "",
+    "includeClientData": true,
+    "acceptsClientConfig": [],
+    "showPathInSidebar": true,
+    "showPageTitle": true,
+    "navigationStyle": "default",
+    "titleBarStyle": "default",
+    "showReconnectNotification": true,
+    "notificationDisplayTime": "5",
+    "showDisconnectNotification": true
+  },
+  {
+    "id": "e901000000000012",
+    "type": "ui-theme",
+    "name": "Incubator Theme",
+    "colors": {
+      "surface": "#ffffff",
+      "primary": "#176b86",
+      "bgPage": "#edf5f8",
+      "groupBg": "#ffffff",
+      "groupOutline": "#d3e2eb"
+    },
+    "sizes": {
+      "density": "default",
+      "pagePadding": "16px",
+      "groupGap": "16px",
+      "groupBorderRadius": "12px",
+      "widgetGap": "12px"
+    }
+  },
+  {
+    "id": "e901000000000013",
+    "type": "ui-page",
+    "name": "Live Monitoring",
+    "ui": "e901000000000011",
+    "path": "/incubator",
+    "icon": "monitor-dashboard",
+    "layout": "grid",
+    "theme": "e901000000000012",
+    "breakpoints": [
+      {
+        "name": "Default",
+        "px": "0",
+        "cols": "3"
+      },
+      {
+        "name": "Tablet",
+        "px": "576",
+        "cols": "6"
+      },
+      {
+        "name": "Small Desktop",
+        "px": "768",
+        "cols": "9"
+      },
+      {
+        "name": "Desktop",
+        "px": "1024",
+        "cols": "12"
+      }
+    ],
+    "order": 1,
+    "className": "",
+    "visible": "true",
+    "disabled": "false"
+  },
+  {
+    "id": "e901000000000014",
+    "type": "ui-group",
+    "name": "Incubator Environment",
+    "page": "e901000000000013",
+    "width": "12",
+    "height": "1",
+    "order": 1,
+    "showTitle": false,
+    "className": "",
+    "visible": "true",
+    "disabled": "false",
+    "groupType": "default"
+  }
+]

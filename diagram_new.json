@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "author": "aiman zamri",
+  "editor": "wokwi",
+
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "top": 57.6,
+      "left": 24.04,
+      "attrs": {}
+    },
+
+    {
+      "type": "wokwi-dht22",
+      "id": "dht1",
+      "top": -100,
+      "left": -30,
+      "attrs": {
+        "temperature": "39.2",
+        "humidity": "67"
+      }
+    },
+
+    {
+      "type": "wokwi-slide-switch",
+      "id": "sw1",
+      "top": 95,
+      "left": -145,
+      "attrs": {}
+    },
+
+    {
+      "type": "wokwi-servo",
+      "id": "servo1",
+      "top": 500,
+      "left": 56,
+      "attrs": {}
+    },
+
+    {
+      "type": "wokwi-relay-module",
+      "id": "relay1",
+      "top": 10,
+      "left": 380,
+      "attrs": {
+        "transistor": "npn"
+      }
+    },
+
+    {
+      "type": "wokwi-relay-module",
+      "id": "relay2",
+      "top": 270,
+      "left": 380,
+      "attrs": {
+        "transistor": "npn"
+      }
+    },
+
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 35,
+      "left": 600,
+      "attrs": {
+        "value": "220"
+      }
+    },
+
+    {
+      "type": "wokwi-resistor",
+      "id": "r2",
+      "top": 295,
+      "left": 600,
+      "attrs": {
+        "value": "220"
+      }
+    },
+
+    {
+      "type": "wokwi-led",
+      "id": "led1",
+      "top": 10,
+      "left": 735,
+      "attrs": {
+        "color": "red",
+        "label": "HEATER"
+      }
+    },
+
+    {
+      "type": "wokwi-led",
+      "id": "led2",
+      "top": 270,
+      "left": 735,
+      "attrs": {
+        "color": "limegreen",
+        "label": "FAN"
+      }
+    }
+  ],
+
+  "connections": [
+    ["esp:TX", "$serialMonitor:RX", "", []],
+    ["esp:RX", "$serialMonitor:TX", "", []],
+    ["dht1:VCC", "esp:3V3", "red", ["v20", "*", "h-30"]],
+    ["dht1:GND", "esp:GND.1", "black", ["v30", "h-70", "*", "h-40"]],
+    ["esp:15", "dht1:SDA", "green", ["h24", "v-230", "*", "v10"]],
+    ["sw1:1", "esp:GND.1", "black", ["v65", "*", "h-56"]],
+    ["sw1:2", "esp:13", "green", ["v85", "*", "h-70"]],
+    ["sw1:3", "esp:3V3", "red", ["v10", "*", "h-72"]],
+    ["esp:5V", "servo1:V+", "red", ["h-68", "v215", "*", "h-23"]],
+    ["esp:GND.3", "servo1:GND", "black", ["h24", "v250", "*", "h-24"]],
+    ["esp:21", "servo1:PWM", "green", ["h45", "v270", "*", "h-32"]],
+    ["esp:5V", "relay1:VCC", "red", ["h-28", "v145", "*", "v375", "h-145"]],
+    ["esp:5V", "relay2:VCC", "red", ["h-46", "v115", "*", "v85", "h-180"]],
+    ["esp:GND.2", "relay1:GND", "black", ["h55", "*", "h-105"]],
+    ["esp:GND.2", "relay2:GND", "black", ["h35", "*", "h-80"]],
+    ["esp:18", "relay1:IN", "green", ["h75", "*", "h-40"]],
+    ["esp:19", "relay2:IN", "green", ["h95", "*", "h-55"]],
+    ["relay1:VCC", "relay1:COM", "red", ["h-26", "v-65", "*", "v-80", "h26"]],
+    ["relay2:VCC", "relay2:COM", "red", ["h-26", "v-65", "*", "v-80", "h26"]],
+    ["relay1:NO", "r1:1", "orange", ["h28"]],
+    ["r1:2", "led1:A", "orange", ["h22", "*", "v18"]],
+    ["led1:C", "relay1:GND", "black", ["v78", "*", "v92", "h-18"]],
+    ["relay2:NO", "r2:1", "orange", ["h28"]],
+    ["r2:2", "led2:A", "orange", ["h22", "*", "v18"]],
+    ["led2:C", "relay2:GND", "black", ["v78", "*", "v92", "h-18"]]
+  ],
+
+  "dependencies": {}
+}
