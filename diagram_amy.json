@@ -13,18 +13,18 @@
     {
       "type": "wokwi-dht22",
       "id": "dht1",
-      "top": -105,
-      "left": -30,
+      "top": -105.3,
+      "left": -34.2,
       "attrs": {
-        "temperature": "39.2",
-        "humidity": "67"
+        "temperature": "37.7",
+        "humidity": "74"
       }
     },
     {
       "type": "wokwi-slide-switch",
       "id": "sw1",
-      "top": 100,
-      "left": -160,
+      "top": 95,
+      "left": -145,
       "attrs": {}
     },
     {
@@ -55,7 +55,7 @@
     {
       "type": "wokwi-resistor",
       "id": "r1",
-      "top": 363,
+      "top": 365,
       "left": 260,
       "attrs": {
         "value": "220"
@@ -64,7 +64,7 @@
     {
       "type": "wokwi-resistor",
       "id": "r2",
-      "top": 528,
+      "top": 530,
       "left": 260,
       "attrs": {
         "value": "220"
