@@ -1,0 +1,224 @@
+[
+  {
+    "id": "e901000000000001",
+    "type": "tab",
+    "label": "Egg Incubator Monitoring",
+    "disabled": false,
+    "info": "MQTT dashboard and phase-aware humidity alarm."
+  },
+  {
+    "id": "e901000000000002",
+    "type": "mqtt in",
+    "z": "e901000000000001",
+    "name": "Wokwi ESP32 telemetry",
+    "topic": "unikl/smb36103/incubator/demo01",
+    "qos": "0",
+    "datatype": "json",
+    "broker": "e901000000000010",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 180,
+    "y": 100,
+    "wires": [
+      [
+        "e901000000000003"
+      ]
+    ]
+  },
+  {
+    "id": "e901000000000005",
+    "type": "inject",
+    "z": "e901000000000001",
+    "name": "Telemetry watchdog",
+    "props": [
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "2",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 0.5,
+    "topic": "__watchdog",
+    "x": 180,
+    "y": 200,
+    "wires": [
+      [
+        "e901000000000003"
+      ]
+    ]
+  },
+  {
+    "id": "e901000000000003",
+    "type": "function",
+    "z": "e901000000000001",
+    "name": "Phase + 10s humidity alarm",
+    "func": "// The firmware publishes approximately every 2 seconds.\nconst now = Date.now();\nlet state = context.get(\"incubator\") || { last: 0, since: 0, phase: \"\", data: null };\n\nif (msg.topic === \"__watchdog\") {\n    if (state.last && now - state.last <= 8000) return null;\n    state = { last: 0, since: 0, phase: \"\", data: null };\n    context.set(\"incubator\", state);\n    return { payload: { online: false, alarm: false } };\n}\n\nlet p = msg.payload;\nif (typeof p === \"string\") {\n    try { p = JSON.parse(p); } catch (e) { return null; }\n}\nif (!p || typeof p !== \"object\") return null;\nconst t = p.temperature, h = p.humidity;\nif (typeof t !== \"number\" || typeof h !== \"number\" ||\n    !Number.isFinite(t) || !Number.isFinite(h) ||\n    h < 0 || h > 100 || ![\"Phase 1\", \"Phase 2\"].includes(p.phase)) return null;\n\nconst phase = p.phase;\nconst min = phase === \"Phase 1\" ? 55 : 70;\nconst target = phase === \"Phase 1\" ? 39 : 37;\nconst low = h < min;\n\n// A phase change or missing telemetry starts a new observation window.\nif (phase !== state.phase || now - state.last > 8000) state.since = 0;\nif (!low) state.since = 0;\nelse if (!state.since) state.since = now;\n\nconst seconds = low ? Math.floor((now - state.since) / 1000) : 0;\nconst alarm = low && (now - state.since > 10000);\nconst result = {\n    online: true, temperature: t.toFixed(1), humidity: h.toFixed(1),\n    phase, target, min, heater: p.heater, fan: p.fan, servo: p.servo,\n    low, seconds, alarm, time: new Date(now).toLocaleTimeString()\n};\nstate.last = now; state.phase = phase; state.data = result;\ncontext.set(\"incubator\", state);\nreturn { payload: result };",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "context.set('incubator', null);",
+    "finalize": "",
+    "libs": [],
+    "x": 510,
+    "y": 120,
+    "wires": [
+      [
+        "e901000000000004",
+        "e901000000000006"
+      ]
+    ]
+  },
+  {
+    "id": "e901000000000004",
+    "type": "ui-template",
+    "z": "e901000000000001",
+    "group": "e901000000000014",
+    "page": "",
+    "ui": "",
+    "name": "Incubator dashboard + Low Humidity Alarm",
+    "order": 1,
+    "width": "12",
+    "height": "0",
+    "head": "",
+    "format": "<template>\n  <main class=\"inc-v3\" :aria-busy=\"!msg?.payload?.online\">\n    <header class=\"inc-hero\">\n      <div class=\"inc-heading\">\n        <div class=\"inc-kicker\"><span class=\"inc-mark\">◉</span> SMART INCUBATION / LIVE MONITOR</div>\n        <h1>Egg Incubator</h1>\n        <p>Environmental monitoring &amp; equipment status</p>\n      </div>\n      <div class=\"inc-connection\">\n        <span class=\"inc-pill\" :class=\"msg?.payload?.online ? 'inc-live' : 'inc-offline'\">\n          <span class=\"inc-dot\" aria-hidden=\"true\"></span>\n          {{ msg?.payload?.online ? 'MQTT ONLINE' : 'MQTT OFFLINE' }}\n        </span>\n        <span v-if=\"msg?.payload?.online\">Last update: {{ msg.payload.time }}</span>\n        <span v-else>Awaiting telemetry</span>\n      </div>\n    </header>\n\n    <div v-if=\"msg?.payload?.online\" class=\"inc-body\">\n      <section class=\"inc-phase\">\n        <div><span class=\"inc-eyebrow\">CURRENT INCUBATION PHASE</span><strong>{{ msg.payload.phase }}</strong></div>\n        <div class=\"inc-phase-right\"><span class=\"inc-eyebrow\">ENVIRONMENT TARGETS</span><span>{{ msg.payload.target }} °C &nbsp; · &nbsp; ≥ {{ msg.payload.min }}% RH</span></div>\n      </section>\n\n      <section aria-label=\"Live environmental readings\" class=\"inc-metrics\">\n        <article class=\"inc-metric inc-temperature\">\n          <div class=\"inc-metric-top\">\n            <span class=\"inc-icon\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"><path d=\"M9 15.5V5a3 3 0 0 1 6 0v10.5a5 5 0 1 1-6 0Z\"/><path d=\"M12 9v9\"/><circle cx=\"12\" cy=\"18\" r=\"1.6\"/></svg></span>\n            <span class=\"inc-eyebrow\">TEMPERATURE</span>\n          </div>\n          <div class=\"inc-number\">{{ msg.payload.temperature }}<span>°C</span></div>\n          <div class=\"inc-target\"><span>Phase target</span><strong>{{ msg.payload.target }} °C</strong></div>\n        </article>\n        <article class=\"inc-metric inc-humidity\">\n          <div class=\"inc-metric-top\">\n            <span class=\"inc-icon\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"><path d=\"M12 2.5C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-12.5Z\"/><path d=\"M8 15a4 4 0 0 0 4 4\"/></svg></span>\n            <span class=\"inc-eyebrow\">HUMIDITY</span>\n          </div>\n          <div class=\"inc-number\">{{ msg.payload.humidity }}<span>%</span></div>\n          <div class=\"inc-humidity-track\" role=\"meter\" aria-label=\"Relative humidity\" :aria-valuenow=\"Number(msg.payload.humidity)\" aria-valuemin=\"0\" aria-valuemax=\"100\">\n            <div class=\"inc-humidity-fill\" :class=\"{'inc-fill-low': msg.payload.low}\" :style=\"{width: msg.payload.humidity + '%'}\"></div>\n            <span class=\"inc-min-marker\" :style=\"{left: msg.payload.min + '%'}\" aria-hidden=\"true\"></span>\n          </div>\n          <div class=\"inc-target\"><span>Phase minimum</span><strong>{{ msg.payload.min }}% RH</strong></div>\n        </article>\n      </section>\n\n      <section class=\"inc-section\" aria-label=\"Equipment status\">\n        <h2>Equipment status</h2>\n        <div class=\"inc-equipment\">\n          <article class=\"inc-device\"><span class=\"inc-device-icon\" aria-hidden=\"true\">♨</span><div><span>Heater</span><strong class=\"inc-state\" :class=\"msg.payload.heater === 'ON' ? 'inc-on' : ''\">{{ msg.payload.heater }}</strong></div></article>\n          <article class=\"inc-device\"><span class=\"inc-device-icon\" aria-hidden=\"true\">✣</span><div><span>Ventilation fan</span><strong class=\"inc-state\" :class=\"msg.payload.fan === 'ON' ? 'inc-on' : ''\">{{ msg.payload.fan }}</strong></div></article>\n          <article class=\"inc-device\"><span class=\"inc-device-icon\" aria-hidden=\"true\">↻</span><div><span>Egg turning</span><strong class=\"inc-state\">{{ msg.payload.servo }}</strong></div></article>\n        </div>\n      </section>\n    </div>\n    <div v-else class=\"inc-offline-card\">\n      <span class=\"inc-offline-symbol\" aria-hidden=\"true\">◌</span>\n      <div><strong>No live readings</strong><p>Waiting for live MQTT data from the ESP32.</p></div>\n    </div>\n\n    <section class=\"inc-alarm\" aria-live=\"polite\" aria-atomic=\"true\">\n      <div class=\"inc-alarm-heading\">\n        <div><span class=\"inc-eyebrow\">ENVIRONMENT SAFETY</span><h2>Low Humidity Alarm</h2></div>\n        <span v-if=\"msg?.payload?.online\" class=\"inc-rule\">10 s rule</span>\n      </div>\n      <p v-if=\"msg?.payload?.online\" class=\"inc-alarm-desc\">Alarm triggers after more than 10 seconds continuously below {{ msg.payload.min }}% RH.</p>\n      <p v-else class=\"inc-alarm-desc\">Alarm status unavailable until live telemetry is received.</p>\n      <div v-if=\"!msg?.payload?.online\" class=\"inc-banner inc-wait\"><span class=\"inc-alert-icon\" aria-hidden=\"true\">!</span><div><strong>OFFLINE</strong><span>Waiting for live MQTT data...</span></div></div>\n      <div v-else-if=\"msg.payload.alarm\" class=\"inc-banner inc-danger\" role=\"alert\"><span class=\"inc-alert-icon\" aria-hidden=\"true\">!</span><div><strong>ALARM ACTIVE · WARNING: LOW HUMIDITY</strong><span>Below the phase minimum for more than 10 seconds. ({{ msg.payload.seconds }} s)</span></div></div>\n      <div v-else-if=\"msg.payload.low\" class=\"inc-banner inc-wait\"><span class=\"inc-alert-icon\" aria-hidden=\"true\">!</span><div><strong>MONITORING · LOW HUMIDITY</strong><span>{{ msg.payload.seconds }} s / 10 s · Watching the phase minimum.</span></div></div>\n      <div v-else class=\"inc-banner inc-good\"><span class=\"inc-alert-icon\" aria-hidden=\"true\">✓</span><div><strong>NORMAL</strong><span>Humidity within minimum requirement.</span></div></div>\n    </section>\n    <footer class=\"inc-foot\"><span>IoT Chicken Egg Incubator</span><span>ESP32 · MQTT · Node-RED</span></footer>\n  </main>\n</template>\n\n<style>\n.inc-v3,.inc-v3 *{box-sizing:border-box}\n.inc-v3{font-family:Inter,system-ui,-apple-system,\"Segoe UI\",sans-serif;color:#eff7ff;background:linear-gradient(155deg,#12253a 0%,#0a1424 42%,#101c2b 100%);border:1px solid #33465d;border-radius:22px;padding:clamp(15px,2.4vw,32px);width:100%;min-width:0;font-size:14px;line-height:1.5}\n.inc-hero{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap;margin-bottom:24px}\n.inc-kicker,.inc-eyebrow{font-size:11px;font-weight:750;letter-spacing:.12em;color:#9db6ce;line-height:1.4}\n.inc-mark{color:#53e1c1;margin-right:5px}.inc-heading h1{font-size:clamp(28px,4vw,46px);font-weight:760;letter-spacing:-.04em;line-height:1.15;margin:6px 0 4px;color:#f5fbff}.inc-heading p{color:#afc3d6;margin:0;font-size:14px}\n.inc-connection{display:flex;flex-direction:column;align-items:flex-end;gap:8px;color:#9db6ce;font-size:12px}\n.inc-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:99px;font-size:11px;letter-spacing:.05em;font-weight:800;white-space:nowrap;border:1px solid}\n.inc-live{color:#72efbb;background:#123b35;border-color:#286b56}.inc-offline{color:#ffda96;background:#49361c;border-color:#82622d}.inc-dot{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}\n.inc-body{display:grid;gap:18px}.inc-phase{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;padding:17px 20px;border:1px solid #324c63;border-radius:14px;background:#192d40}\n.inc-phase>div{display:flex;flex-direction:column;gap:4px}.inc-phase strong{font-size:23px;line-height:1.25;color:#74e1d2}.inc-phase-right{text-align:right;font-weight:650;color:#e6f2ff}\n.inc-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.inc-metric{display:flex;flex-direction:column;min-width:0;border:1px solid #31465d;border-top:3px solid var(--accent);background:#142335;border-radius:16px;padding:clamp(15px,2vw,22px);gap:14px}.inc-temperature{--accent:#f7b86e}.inc-humidity{--accent:#56d8ef}.inc-metric-top{display:flex;align-items:center;gap:10px;min-width:0}.inc-icon{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:12px;background:#243247;color:var(--accent)}.inc-icon svg{width:25px;height:25px}\n.inc-number{font-size:clamp(32px,5vw,52px);font-weight:750;letter-spacing:-.055em;line-height:1.12;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}.inc-number>span{font-size:.49em;font-weight:600;letter-spacing:0;margin-left:5px;color:#c9d8e8}\n.inc-target{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;color:#a8bed3;border-top:1px solid #2b4157;padding-top:12px;margin-top:auto}.inc-target strong{color:#f0f5fb;font-weight:650}\n.inc-humidity-track{height:8px;background:#293d51;border-radius:99px;position:relative}.inc-humidity-fill{height:100%;border-radius:99px;background:#56d8ef;transition:width .3s ease}.inc-fill-low{background:#fbbf70}.inc-min-marker{position:absolute;width:2px;height:14px;top:-3px;background:#f3f8fd;border-radius:1px}\n.inc-section h2,.inc-alarm h2{font-size:19px;font-weight:720;letter-spacing:-.015em;color:#f0f6fd;margin:0 0 10px}.inc-equipment{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}\n.inc-device{background:#142335;border:1px solid #31465d;border-radius:13px;padding:14px;display:flex;align-items:center;gap:12px;min-width:0}.inc-device-icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:10px;background:#233750;color:#b5cee7;font-size:24px;line-height:1}.inc-device>div{display:flex;flex-direction:column;min-width:0;gap:6px;color:#b9cee1;font-size:12px}\n.inc-state{display:inline-block;align-self:flex-start;max-width:100%;overflow-wrap:anywhere;background:#25384c;color:#dfebf7;border:1px solid #405670;padding:3px 9px;border-radius:7px;font-size:13px;font-weight:750}.inc-on{color:#80eebf;background:#123c32;border-color:#297258}\n.inc-alarm{margin-top:22px;background:#122132;border:1px solid #354c64;border-radius:16px;padding:clamp(14px,2vw,20px)}.inc-alarm-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.inc-alarm-heading h2{margin:2px 0 0}.inc-rule{font-size:12px;border:1px solid #40556f;color:#b9cce1;border-radius:8px;padding:4px 8px;white-space:nowrap}.inc-alarm-desc{color:#b0c4d9;font-size:13px;margin:8px 0 14px}.inc-banner{display:flex;align-items:center;gap:12px;border:1px solid;padding:14px;border-radius:10px;overflow-wrap:anywhere}.inc-banner div{display:flex;flex-direction:column;gap:3px;min-width:0}.inc-banner strong{font-size:13px;font-weight:800;letter-spacing:.025em}.inc-banner div span{font-size:13px}.inc-alert-icon{display:grid;place-items:center;flex:none;width:33px;height:33px;line-height:1;border:1px solid currentColor;border-radius:50%;font-size:18px;font-weight:800}\n.inc-good{color:#a3f2c9;background:#133c32;border-color:#35775d}.inc-wait{color:#ffe0a3;background:#47351d;border-color:#98703a}.inc-danger{color:#ffd0d0;background:#552527;border-color:#c66a71}\n.inc-offline-card{display:flex;align-items:center;gap:15px;border:1px dashed #59728a;border-radius:14px;padding:24px;color:#e7f2ff}.inc-offline-symbol{font-size:44px;color:#f0c783;line-height:1}.inc-offline-card p{margin:5px 0 0;color:#afc3d6}\n.inc-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:22px;padding-top:12px;border-top:1px solid #32465b;font-size:11px;color:#9ab1c8}\n@media(max-width:640px){.inc-connection{align-items:flex-start}.inc-phase-right{text-align:left}.inc-metrics,.inc-equipment{grid-template-columns:1fr}.inc-metric{gap:11px}.inc-hero{gap:13px;margin-bottom:17px}.inc-v3{border-radius:14px}.inc-alarm{margin-top:17px}}\n@media(prefers-reduced-motion:reduce){.inc-humidity-fill{transition:none}}\n</style>",
+    "storeOutMessages": true,
+    "passthru": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 810,
+    "y": 100,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "e901000000000006",
+    "type": "debug",
+    "z": "e901000000000001",
+    "name": "Processed telemetry / alarm",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 820,
+    "y": 160,
+    "wires": []
+  },
+  {
+    "id": "e901000000000010",
+    "type": "mqtt-broker",
+    "name": "HiveMQ public demo",
+    "broker": "broker.hivemq.com",
+    "port": "1883",
+    "clientid": "",
+    "autoConnect": true,
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "birthQos": "0",
+    "birthPayload": "",
+    "closeTopic": "",
+    "closeQos": "0",
+    "closePayload": "",
+    "willTopic": "",
+    "willQos": "0",
+    "willPayload": ""
+  },
+  {
+    "id": "e901000000000011",
+    "type": "ui-base",
+    "name": "Incubator Dashboard",
+    "path": "/dashboard",
+    "appIcon": "",
+    "includeClientData": true,
+    "acceptsClientConfig": [],
+    "showPathInSidebar": true,
+    "showPageTitle": true,
+    "navigationStyle": "default",
+    "titleBarStyle": "default",
+    "showReconnectNotification": true,
+    "notificationDisplayTime": "5",
+    "showDisconnectNotification": true
+  },
+  {
+    "id": "e901000000000012",
+    "type": "ui-theme",
+    "name": "Incubator Theme",
+    "colors": {
+      "surface": "#142335",
+      "primary": "#56d8ef",
+      "bgPage": "#0a1424",
+      "groupBg": "#0c1727",
+      "groupOutline": "#31465d"
+    },
+    "sizes": {
+      "density": "default",
+      "pagePadding": "16px",
+      "groupGap": "16px",
+      "groupBorderRadius": "12px",
+      "widgetGap": "12px"
+    }
+  },
+  {
+    "id": "e901000000000013",
+    "type": "ui-page",
+    "name": "Live Monitoring",
+    "ui": "e901000000000011",
+    "path": "/incubator",
+    "icon": "monitor-dashboard",
+    "layout": "grid",
+    "theme": "e901000000000012",
+    "breakpoints": [
+      {
+        "name": "Default",
+        "px": "0",
+        "cols": "3"
+      },
+      {
+        "name": "Tablet",
+        "px": "576",
+        "cols": "6"
+      },
+      {
+        "name": "Small Desktop",
+        "px": "768",
+        "cols": "9"
+      },
+      {
+        "name": "Desktop",
+        "px": "1024",
+        "cols": "12"
+      }
+    ],
+    "order": 1,
+    "className": "",
+    "visible": "true",
+    "disabled": "false"
+  },
+  {
+    "id": "e901000000000014",
+    "type": "ui-group",
+    "name": "Incubator Environment",
+    "page": "e901000000000013",
+    "width": "12",
+    "height": "1",
+    "order": 1,
+    "showTitle": false,
+    "className": "",
+    "visible": "true",
+    "disabled": "false",
+    "groupType": "default"
+  }
+]
